@@ -46,29 +46,30 @@ define Package/${PKG_NAME}/install
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/YSFGateway/YSFGateway $(1)/usr/sbin/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/YSFParrot/YSFParrot $(1)/usr/sbin/
 	$(CP) -a files/* $(1)/
+	# 25.12/Windows 检出适配：源文件没有执行位，install 后必须显式补齐
+	-[ -d $(1)/etc/init.d ] && find $(1)/etc/init.d -type f -exec chmod 755 {} \;
+	-[ -d $(1)/etc/uci-defaults ] && find $(1)/etc/uci-defaults -type f -exec chmod 755 {} \;
 endef
 
 define Package/${PKG_NAME}/conffiles
 /etc/YSFGateway.ini
 endef
 
-# 25.12 opkg 新版其实不需要手动postinst enable，procd脚本自带自动注册；保留兼容
+# 25.12 用 apk，apk 不会设置 IPK_INSTALL/IPK_REMOVE，原来靠这两个变量门控的 enable/start 永远不执行，
+# 结果就是 /etc/rc.d 里没有链接，LuCI「启动项」里看不到 ysfgateway/ysfparrot。这里改成无条件执行。
 define Package/${PKG_NAME}/postinst
 #!/bin/sh
-[ -n "$${IPK_INSTALL}" ] && {
-    /etc/init.d/ysfgateway enable
-    /etc/init.d/ysfgateway start
-}
+for s in ysfgateway ysfparrot; do
+	[ -x /etc/init.d/$$s ] && /etc/init.d/$$s enable >/dev/null 2>&1
+done
 exit 0
 endef
 
-# 增加 prerm，卸载前停止服务
 define Package/${PKG_NAME}/prerm
 #!/bin/sh
-[ -n "$${IPK_REMOVE}" ] && {
-    /etc/init.d/ysfgateway stop
-    /etc/init.d/ysfgateway disable
-}
+for s in ysfgateway ysfparrot; do
+	[ -x /etc/init.d/$$s ] && /etc/init.d/$$s stop >/dev/null 2>&1
+done
 exit 0
 endef
 

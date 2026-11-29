@@ -1,0 +1,7 @@
+#!/bin/sh
+# 25.12 fix: 原脚本把 /www/index.html 里的 cgi-bin/luci 改成 cgi-bin/luci/mmdvm/，
+# 这会让 LuCI 的登录/首页全部 404，属于典型的"装完以后网页打不开"。
+# 这里只清 LuCI 缓存，不动任何入口。
+
+[ -d /tmp ] && rm -rf /tmp/luci-* 2>/dev/null
+exit 0

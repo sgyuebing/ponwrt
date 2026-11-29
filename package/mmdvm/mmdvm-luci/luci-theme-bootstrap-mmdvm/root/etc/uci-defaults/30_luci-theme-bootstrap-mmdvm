@@ -1,0 +1,10 @@
+#!/bin/sh
+# 25.12 fix: 只注册主题，不再强制把 luci.main.mediaurlbase 切成老 bootstrap-mmdvm。
+# 老主题的 header/footer 在 25.12 的 LuCI 上不兼容，强制切换会导致整个后台样式错乱/白屏。
+
+uci -q batch <<-EOF
+	set luci.themes.Bootstrap_MMDVM=/luci-static/bootstrap-mmdvm
+	commit luci
+EOF
+
+exit 0

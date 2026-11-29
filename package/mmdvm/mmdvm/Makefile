@@ -35,6 +35,9 @@ define Package/${PKG_NAME}/install
 	$(CP) -a files/* $(1)/
 	mv $(1)/usr/sbin/mmdvmctl.sh $(1)/usr/sbin/mmdvmctl
 	chmod 750 $(1)/usr/sbin/mmdvmctl
+	# 独立控制台（不依赖 LuCI）：CGI 必须可执行
+	chmod 755 $(1)/www/cgi-bin/mmdvm
+	chmod 644 $(1)/www/mmdvm/index.html
 endef
 
 $(eval $(call BuildPackage,${PKG_NAME}))

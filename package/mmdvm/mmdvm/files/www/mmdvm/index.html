@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MMDVM 控制台</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--line:#e3e6eb;--txt:#1f2329;--sub:#6b7280;--pri:#2563eb;--ok:#16a34a;--bad:#dc2626}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 4px}
+.sub{color:var(--sub);font-size:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);font-size:13px}
+th{color:var(--sub);font-weight:500}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px}
+.on{background:#e7f7ec;color:var(--ok)}
+.off{background:#fdeaea;color:var(--bad)}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 10px;font-size:12px;margin-right:4px}
+button:hover{border-color:var(--pri);color:var(--pri)}
+button.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+button.pri:hover{color:#fff;opacity:.9}
+textarea{width:100%;min-height:420px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical}
+pre{background:#0b1020;color:#9fe8a5;padding:10px;border-radius:8px;height:240px;overflow:auto;font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;margin:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.msg{font-size:12px;color:var(--sub);margin-left:6px}
+.warn{background:#fff8e6;border:1px solid #ffe1a8;color:#8a5a00;border-radius:8px;padding:10px;font-size:12px;margin-bottom:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>MMDVM 控制台</h1>
+<div class="sub">独立页面，不依赖 LuCI。直接读写 /etc/MMDVM.ini、直接调用 /etc/init.d/*。</div>
+
+<div class="warn">本页面以 root 权限操作路由器，仅在内网使用。请勿把 80/8080 端口直接暴露到公网。</div>
+
+<div class="card">
+  <h2>服务状态 <span class="msg" id="ts"></span></h2>
+  <table>
+    <thead><tr><th>服务</th><th>状态</th><th>PID</th><th>操作</th></tr></thead>
+    <tbody id="svc"><tr><td colspan="4" class="msg">读取中…</td></tr></tbody>
+  </table>
+  <div class="row" style="margin-top:10px">
+    <button class="pri" onclick="ctl('mmdvmhost','start')">启动 MMDVMHost</button>
+    <button onclick="ctl('mmdvmhost','stop')">停止</button>
+    <button onclick="ctl('mmdvmhost','restart')">重启</button>
+    <button onclick="allctl('restart')">全部重启</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>配置文件 /etc/MMDVM.ini</h2>
+  <textarea id="ini" spellcheck="false" placeholder="加载中…"></textarea>
+  <div class="row" style="margin-top:10px">
+    <button class="pri" onclick="saveIni()">保存配置</button>
+    <button onclick="loadIni()">重新加载</button>
+    <button onclick="saveIni(true)">保存并重启服务</button>
+    <span class="msg" id="smsg"></span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>运行日志 <span class="msg">自动刷新</span></h2>
+  <pre id="log">加载中…</pre>
+</div>
+</div>
+
+<script>
+const API='/cgi-bin/mmdvm';
+const NAMES={mmdvmhost:'MMDVMHost',ysfgateway:'YSFGateway',ysfparrot:'YSFParrot',p25gateway:'P25Gateway',p25parrot:'P25Parrot',nxdngateway:'NXDNGateway',nxdnparrot:'NXDNParrot',ircddbgateway:'ircddbgatewayd',timeserver:'TimeServer',dapnetgateway:'DAPNETGateway',dmrid:'dmrid'};
+
+async function refreshStatus(){
+  try{
+    const r=await fetch(API+'?action=status',{cache:'no-store'});
+    const t=await r.text();
+    const rows=t.trim().split('\n').filter(Boolean).map(l=>l.split('|'));
+    if(!rows.length){document.getElementById('svc').innerHTML='<tr><td colspan="4" class="msg">未发现已安装的 MMDVM 服务</td></tr>';}
+    else{
+      document.getElementById('svc').innerHTML=rows.map(([s,run,pid])=>{
+        const ok=run==='1';
+        return `<tr><td>${NAMES[s]||s}<br><span class="msg">${s}</span></td>
+        <td><span class="badge ${ok?'on':'off'}">${ok?'运行中':'已停止'}</span></td>
+        <td>${pid||'-'}</td>
+        <td>
+          <button onclick="ctl('${s}','start')">启动</button>
+          <button onclick="ctl('${s}','stop')">停止</button>
+          <button onclick="ctl('${s}','restart')">重启</button>
+        </td></tr>`;
+      }).join('');
+    }
+    document.getElementById('ts').textContent='更新于 '+new Date().toLocaleTimeString();
+  }catch(e){document.getElementById('ts').textContent='状态读取失败';}
+}
+
+async function ctl(svc,act){
+  try{
+    await fetch(API+`?action=ctl&svc=${encodeURIComponent(svc)}&do=${act}`,{method:'POST'});
+    setTimeout(refreshStatus,800);
+  }catch(e){alert('操作失败：'+e);}
+}
+function allctl(act){
+  Object.keys(NAMES).forEach(s=>fetch(API+`?action=ctl&svc=${encodeURIComponent(s)}&do=${act}`,{method:'POST'}));
+  setTimeout(refreshStatus,1200);
+}
+
+async function loadIni(){
+  const ta=document.getElementById('ini');
+  ta.value='加载中…';
+  try{
+    const r=await fetch(API+'?action=ini',{cache:'no-store'});
+    ta.value=await r.text();
+  }catch(e){ta.value='; 读取失败: '+e;}
+}
+
+async function saveIni(restart){
+  const ta=document.getElementById('ini');
+  const msg=document.getElementById('smsg');
+  msg.textContent='保存中…';
+  try{
+    const r=await fetch(API+'?action=save',{method:'POST',headers:{'Content-Type':'text/plain'},body:ta.value});
+    const t=await r.text();
+    if(t.trim()==='ok'){
+      msg.textContent='已保存'+(restart?'，正在重启…':'');
+      if(restart){await ctl('mmdvmhost','restart');msg.textContent='已保存并重启';}
+    }else{
+      msg.textContent='保存失败：'+t.trim();
+    }
+  }catch(e){msg.textContent='保存失败：'+e;}
+}
+
+async function refreshLog(){
+  try{
+    const r=await fetch(API+'?action=log',{cache:'no-store'});
+    const t=await r.text();
+    const el=document.getElementById('log');
+    const atBottom=el.scrollTop+el.clientHeight>=el.scrollHeight-30;
+    el.textContent=t||'（暂无日志）';
+    if(atBottom) el.scrollTop=el.scrollHeight;
+  }catch(e){}
+}
+
+loadIni();refreshStatus();refreshLog();
+setInterval(refreshStatus,3000);
+setInterval(refreshLog,2000);
+</script>
+</body>
+</html>

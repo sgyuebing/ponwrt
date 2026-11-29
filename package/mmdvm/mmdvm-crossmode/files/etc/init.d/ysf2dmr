@@ -1,0 +1,29 @@
+#!/bin/sh /etc/rc.common
+# Copyright (C) 2017,2018 BG5HHP
+# 25.12 fixes: 原脚本在前台直接运行二进制会阻塞启动；改为 procd 托管
+#
+
+START=98
+STOP=05
+USE_PROCD=1
+
+APP=YSF2DMR
+BIN=/usr/sbin/YSF2DMR
+CONF=/etc/YSF2DMR.ini
+
+start_service() {
+	[ -f "$CONF" ] || { logger -t mmdvm "$APP: $CONF missing"; return 1; }
+
+	procd_open_instance
+	procd_set_param command "$BIN" "$CONF"
+	procd_set_param respawn 3600 5 5
+	procd_set_param file "$CONF"
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+}
+
+status() {
+	local pid; pid="$(pidof $APP)"
+	[ -z "$pid" ] && echo "$APP:	[Stopped]" || echo "$APP:	[Started - PID $pid]"
+}

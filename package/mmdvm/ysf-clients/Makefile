@@ -7,7 +7,7 @@ include $(TOPDIR)/rules.mk
 PKG_NAME:=ysf-clients
 PKG_REV:=4eadb0a
 PKG_VERSION:=1.2.0
-PKG_RELEASE:=3
+PKG_RELEASE:=4
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.bz2
 PKG_SOURCE_URL:=https://github.com/g4klx/YSFClients.git
@@ -46,21 +46,23 @@ define Package/${PKG_NAME}/install
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/YSFGateway/YSFGateway $(1)/usr/sbin/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/YSFParrot/YSFParrot $(1)/usr/sbin/
 	$(CP) -a files/* $(1)/
-	# 25.12/Windows 检出适配：源文件没有执行位，install 后必须显式补齐
-	-[ -d $(1)/etc/init.d ] && find $(1)/etc/init.d -type f -exec chmod 755 {} \;
-	-[ -d $(1)/etc/uci-defaults ] && find $(1)/etc/uci-defaults -type f -exec chmod 755 {} \;
+	$(INSTALL_DIR) $(1)/etc/init.d
+	# 强制补齐权限
+	[ -d $(1)/etc/init.d ] && find $(1)/etc/init.d -type f -exec chmod 755 {} \;
+	[ -d $(1)/etc/uci-defaults ] && find $(1)/etc/uci-defaults -type f -exec chmod 755 {} \;
 endef
 
 define Package/${PKG_NAME}/conffiles
 /etc/YSFGateway.ini
 endef
 
-# 25.12 用 apk，apk 不会设置 IPK_INSTALL/IPK_REMOVE，原来靠这两个变量门控的 enable/start 永远不执行，
-# 结果就是 /etc/rc.d 里没有链接，LuCI「启动项」里看不到 ysfgateway/ysfparrot。这里改成无条件执行。
+# ========== 修复 apk 下 postinst 换行丢失问题，每一行单独，不要用反折行 ==========
 define Package/${PKG_NAME}/postinst
 #!/bin/sh
 for s in ysfgateway ysfparrot; do
-	[ -x /etc/init.d/$$s ] && /etc/init.d/$$s enable >/dev/null 2>&1
+	if [ -x "/etc/init.d/$$s" ]; then
+		/etc/init.d/$$s enable
+	fi
 done
 exit 0
 endef
@@ -68,7 +70,10 @@ endef
 define Package/${PKG_NAME}/prerm
 #!/bin/sh
 for s in ysfgateway ysfparrot; do
-	[ -x /etc/init.d/$$s ] && /etc/init.d/$$s stop >/dev/null 2>&1
+	if [ -x "/etc/init.d/$$s" ]; then
+		/etc/init.d/$$s stop
+		/etc/init.d/$$s disable
+	fi
 done
 exit 0
 endef

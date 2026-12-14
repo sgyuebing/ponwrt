@@ -28,6 +28,24 @@
    已将 `PKG_MIRROR_HASH` 更新为当前构建根重打包得到的值
    `e5f30c6cf166aaafdcfe52417bc1f5349ab6a3724692337ac955d8a08b8cbcc7`。
 
+3. **mmdvm-luci：去掉自定义主题与呼号显示页面（2026-12-14）**
+   目标：只保留 LuCI 登录页 + 电台（admin/mmdvm）页面。
+   - 删除 `luci-theme-bootstrap-mmdvm/` 整个子包（含 cascade.css、header/footer、
+     30_luci-theme uci-defaults），顶层 Makefile 同步去掉
+     `LUCI_THEME_BOOTSTRAP_MMDVM` 配置项与对应 install 调用；
+     `luci-app-mmdvm/Makefile` 去掉 `+luci-theme-bootstrap-mmdvm` 依赖，
+     改回 25.12 自带的 `luci-theme-bootstrap`。
+   - 删除 `controller/mmdvm/public.lua` 与视图 `dashboard/lastheard/lh/lc/
+     livecall/lastpocsag/footer.htm`；`index.lua` 的根节点改为
+     `alias("admin","mmdvm")`（无 `/etc/MMDVM.ini` 时退回 `alias("admin")`），
+     登录后直接进电台页面。
+   - 日志页 `logread.htm` 的 XHR 轮询地址改到
+     `admin/mmdvm/logread`，轮询函数 `action_logread` 移入 `admin.lua`。
+   - 删除 `htdocs/`（mmdvm.css、LED 字体、Framework7 图标、rotate-device.png），
+     这些只服务于已移除的呼号大屏；日志页样式改为内联 `<style>`。
+   - `40_luci-mmdvm` 增加 `uci -q delete luci.themes.Bootstrap_MMDVM`，
+     清理老设备上残留的主题注册。
+
 ## 三、尚未完成 / 待处理项（按顺序继续）
 
 ### 1. ircddb-gateway（编译中断前未出现致命错误）

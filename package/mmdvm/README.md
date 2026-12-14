@@ -25,7 +25,7 @@ Select MMDVM packages with `make menuconfig`, and SAVE.
 
 ### 2. Build 
 ```bash
-make package/{mmdvm,mmdvm-host,p25-clients,ysf-clients,nxdn-clients,dapnet-gateway}/{clean,compile} V=s
+make package/{mmdvm,mmdvm-host,p25-clients,ysf-clients,nxdn-clients,mmdvm-luci,dapnet-gateway}/{clean,compile} V=s
 ```
 
 ## Build with OSTAR

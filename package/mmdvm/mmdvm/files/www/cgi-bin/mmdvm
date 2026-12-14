@@ -1,0 +1,139 @@
+#!/bin/sh
+# mmdvm CGI backend for uhttpd —— 不依赖 LuCI / Lua / rpcd
+# 安装位置：/www/cgi-bin/mmdvm
+# 接口：
+#   GET  ?action=status        服务状态（每行 svc|running|pid）
+#   GET  ?action=ini           返回 /etc/MMDVM.ini 原文
+#   GET  ?action=log           返回最近日志
+#   POST ?action=save          body 为新的 ini 全文，覆盖保存
+#   POST ?action=ctl&svc=xxx&do=start|stop|restart
+#   POST ?action=enable&svc=xxx&do=1|0
+
+INI=/etc/MMDVM.ini
+BAK=/etc/MMDVM.ini.bak
+
+APP_of() {
+	case "$1" in
+		mmdvmhost)      echo MMDVMHost ;;
+		ysfgateway)     echo YSFGateway ;;
+		ysfparrot)      echo YSFParrot ;;
+		p25gateway)     echo P25Gateway ;;
+		p25parrot)      echo P25Parrot ;;
+		nxdngateway)    echo NXDNGateway ;;
+		nxdnparrot)     echo NXDNParrot ;;
+		ircddbgateway)  echo ircddbgatewayd ;;
+		timeserver)     echo TimeServer ;;
+		dapnetgateway)  echo DAPNETGateway ;;
+		dmrid)          echo dmrid ;;
+		*)              echo "" ;;
+	esac
+}
+
+SERVICES="mmdvmhost ysfgateway ysfparrot p25gateway p25parrot nxdngateway nxdnparrot ircddbgateway timeserver dmrid dapnetgateway"
+
+qs_get() {
+	# $1 = key
+	echo "${QUERY_STRING:-}" | tr '&' '\n' | sed -n "s/^$1=//p" | head -n1 | sed 's/%2[0-9A-Fa-f]/_/g'
+}
+
+hdr() {
+	# $1 = content type
+	printf 'Content-Type: %s\nCache-Control: no-store\n\n' "$1"
+}
+
+case "${REQUEST_METHOD:-GET}" in
+GET)
+	act="$(qs_get action)"
+	case "$act" in
+	status)
+		hdr "text/plain; charset=utf-8"
+		for s in $SERVICES; do
+			[ -x "/etc/init.d/$s" ] || continue
+			a="$(APP_of $s)"
+			if [ -n "$a" ]; then
+				pid="$(pidof "$a" 2>/dev/null)"
+			else
+				pid=""
+			fi
+			if [ -n "$pid" ]; then
+				echo "$s|1|$pid"
+			else
+				echo "$s|0|"
+			fi
+		done
+		;;
+	ini)
+		hdr "text/plain; charset=utf-8"
+		if [ -f "$INI" ]; then
+			cat "$INI"
+		else
+			echo "; $INI 不存在"
+		fi
+		;;
+	log)
+		hdr "text/plain; charset=utf-8"
+		d="$(date +%Y-%m-%d)"
+		f="/var/log/mmdvm/MMDVM-$d.log"
+		if [ -f "$f" ]; then
+			tail -n 200 "$f"
+		else
+			logread 2>/dev/null | grep -iE "mmdvm|MMDVMHost" | tail -n 80
+		fi
+		;;
+	*)
+		hdr "text/plain; charset=utf-8"
+		echo "mmdvm cgi"
+		;;
+	esac
+	;;
+POST)
+	act="$(qs_get action)"
+	case "$act" in
+	save)
+		hdr "text/plain; charset=utf-8"
+		tmp="$(mktemp /tmp/mmdvm-ini.XXXXXX)"
+		cat > "$tmp"
+		# 去掉可能残留的 Content-Length / 边界问题：按原始文本保存
+		if [ -s "$tmp" ]; then
+			[ -f "$INI" ] && cp -f "$INI" "$BAK"
+			mv -f "$tmp" "$INI"
+			chmod 644 "$INI"
+			echo "ok"
+		else
+			rm -f "$tmp"
+			echo "empty"
+		fi
+		;;
+	ctl)
+		hdr "text/plain; charset=utf-8"
+		s="$(qs_get svc)"
+		d="$(qs_get do)"
+		[ -x "/etc/init.d/$s" ] || { echo "no such service: $s"; exit 0; }
+		case "$d" in
+			start|stop|restart) "/etc/init.d/$s" "$d" >/dev/null 2>&1; echo "ok" ;;
+			*) echo "bad action" ;;
+		esac
+		;;
+	enable)
+		hdr "text/plain; charset=utf-8"
+		s="$(qs_get svc)"
+		d="$(qs_get do)"
+		[ -x "/etc/init.d/$s" ] || { echo "no such service: $s"; exit 0; }
+		if [ "$d" = "1" ]; then
+			"/etc/init.d/$s" enable >/dev/null 2>&1
+		else
+			"/etc/init.d/$s" disable >/dev/null 2>&1
+		fi
+		echo "ok"
+		;;
+	*)
+		hdr "text/plain; charset=utf-8"
+		echo "unknown action"
+		;;
+	esac
+	;;
+*)
+	hdr "text/plain; charset=utf-8"
+	echo "method not allowed"
+	;;
+esac

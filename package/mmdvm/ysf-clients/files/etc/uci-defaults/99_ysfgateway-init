@@ -1,0 +1,22 @@
+#!/bin/sh
+# 首次装机初始化：准备配置 + 建立 rc.d 链接。
+# 原版在 System_Fusion/YSFGateway Enable != 1 时执行 disable，
+# 导致安装完「启动项」里根本没有 ysfgateway / ysfparrot，这里不再 disable。
+
+[ -f /etc/config/mmdvm ] || touch /etc/config/mmdvm
+if [ -z "$(uci -q get mmdvm.System_Fusion.Enable)" ]; then
+	uci set mmdvm.System_Fusion=mmdvmhost
+	uci set mmdvm.System_Fusion.Enable=1
+	uci commit mmdvm
+fi
+
+# 兜底补执行位（打包/apk 丢失 mode 时也能自愈）
+for f in /etc/init.d/ysfgateway /etc/init.d/ysfparrot; do
+	[ -f "$f" ] && chmod 755 "$f"
+done
+
+for s in ysfgateway ysfparrot; do
+	[ -x /etc/init.d/$s ] && /etc/init.d/$s enable >/dev/null 2>&1
+done
+
+exit 0

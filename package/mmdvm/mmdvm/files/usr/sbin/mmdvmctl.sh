@@ -45,17 +45,17 @@ status() { _command status; }
 update() {
 	if command -v apk >/dev/null 2>&1; then
 		apk update
-		apk upgrade mmdvm libmmdvm mmdvm-host p25-clients ysf-clients nxdn-clients ircddb-gateway
+		apk upgrade mmdvm libmmdvm mmdvm-luci mmdvm-host p25-clients ysf-clients nxdn-clients ircddb-gateway
 		apk list --installed 2>/dev/null | grep -q luci-i18n-base-zh-cn && \
-			apk upgrade luci-i18n-base-zh-cn
+			apk upgrade luci-i18n-base-zh-cn mmdvm-luci-i18n-zh-cn
 		apk list --installed 2>/dev/null | grep -q dapnet-gateway && \
 			apk upgrade dapnet-gateway
 	elif command -v opkg >/dev/null 2>&1; then
 		# 兼容 24.10 及更早的镜像
 		opkg update
-		opkg upgrade mmdvm libmmdvm mmdvm-host p25-clients ysf-clients nxdn-clients ircddb-gateway
+		opkg upgrade mmdvm libmmdvm mmdvm-luci mmdvm-host p25-clients ysf-clients nxdn-clients ircddb-gateway
 		opkg list-installed | grep -q luci-i18n-base-zh-cn && \
-			opkg upgrade luci-i18n-base-zh-cn
+			opkg upgrade luci-i18n-base-zh-cn mmdvm-luci-i18n-zh-cn
 		opkg list-installed | grep -q dapnet-gateway && \
 			opkg upgrade dapnet-gateway
 	else

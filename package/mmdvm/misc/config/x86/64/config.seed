@@ -22,6 +22,7 @@ CONFIG_PACKAGE_luci-proto-ipv6=m
 CONFIG_PACKAGE_luci-proto-ppp=m
 CONFIG_PACKAGE_luci-theme-bootstrap=m
 CONFIG_PACKAGE_mmdvm-host=m
+CONFIG_PACKAGE_mmdvm-luci-plugin=m
 CONFIG_PACKAGE_p25-clients=m
 CONFIG_PACKAGE_rpcd=m
 CONFIG_PACKAGE_rpcd-mod-rrdns=m

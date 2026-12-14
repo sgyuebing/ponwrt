@@ -8,7 +8,7 @@ include $(TOPDIR)/rules.mk
 PKG_NAME:=p25-clients
 PKG_REV:=c869f53
 PKG_VERSION:=1.3.0
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.bz2
 PKG_SOURCE_URL:=https://github.com/lazywalker/P25Clients.git
@@ -47,22 +47,45 @@ define Package/${PKG_NAME}/install
 	$(INSTALL_DIR) $(1)/usr/sbin
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/P25Gateway/P25Gateway $(1)/usr/sbin/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/P25Parrot/P25Parrot $(1)/usr/sbin/
-	$(CP) -a files/* $(1)/
+
+	$(INSTALL_DIR) $(1)/etc/init.d
+	$(INSTALL_BIN) ./files/etc/init.d/p25gateway $(1)/etc/init.d/
+	$(INSTALL_BIN) ./files/etc/init.d/p25parrot $(1)/etc/init.d/
+
+	$(INSTALL_DIR) $(1)/etc/uci-defaults
+	$(INSTALL_BIN) ./files/etc/uci-defaults/99_p25gateway-init $(1)/etc/uci-defaults/
+
+	$(INSTALL_DIR) $(1)/usr/sbin
+	$(INSTALL_BIN) ./files/usr/sbin/P25HostsUpdate.sh $(1)/usr/sbin/
+
+	$(INSTALL_DIR) $(1)/etc
+	$(INSTALL_CONF) ./files/etc/P25Gateway.ini $(1)/etc/
+
+	$(INSTALL_DIR) $(1)/etc/mmdvm
+	$(CP) -r ./files/etc/mmdvm/. $(1)/etc/mmdvm/
+	$(FIND) $(1)/etc/mmdvm -type d -exec chmod 0755 {} +
+	$(FIND) $(1)/etc/mmdvm -type f -exec chmod 0644 {} +
+
+	# 兜底：源码树来路（Windows / zip）会丢可执行位，这里强制修正
+	chmod 0755 $(1)/etc/init.d/p25gateway $(1)/etc/init.d/p25parrot \
+		$(1)/etc/uci-defaults/99_p25gateway-init $(1)/usr/sbin/P25HostsUpdate.sh
 endef
 
 define Package/${PKG_NAME}/conffiles
 /etc/P25Gateway.ini
 endef
 
-# define Package/${PKG_NAME}/postinst
-# #!/bin/sh
-# [ ! -f /etc/config/mmdvm ] && touch /etc/config/mmdvm
-# [ -z `uci -q get mmdvm.P25.Enable` ] && {
-# 	uci set mmdvm.P25=mmdvmhost
-# 	uci set mmdvm.P25.Enable=0
-# 	uci commit mmdvm
-# }
-# exit 0
-# endef
+define Package/${PKG_NAME}/postinst
+#!/bin/sh
+[ -n "$${IPKG_INSTROOT}" ] && exit 0
+chmod 0755 /etc/init.d/p25gateway /etc/init.d/p25parrot 2>/dev/null
+if [ "$$(uci -q get mmdvm.P25.Enable)" = "1" ]; then
+	/etc/init.d/p25parrot enable 2>/dev/null
+	/etc/init.d/p25gateway enable 2>/dev/null
+	/etc/init.d/p25parrot restart >/dev/null 2>&1
+	/etc/init.d/p25gateway restart >/dev/null 2>&1
+fi
+exit 0
+endef
 
 $(eval $(call BuildPackage,${PKG_NAME}))

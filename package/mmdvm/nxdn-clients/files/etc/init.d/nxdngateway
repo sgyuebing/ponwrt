@@ -13,8 +13,18 @@ BIN=/usr/sbin/NXDNGateway
 CONF=/etc/NXDNGateway.ini
 LOG_PATH=/var/log/mmdvm
 
+prepare_env() {
+	mkdir -p "$LOG_PATH" 2>/dev/null
+	chmod 0775 "$LOG_PATH" 2>/dev/null
+}
+
 start_service() {
-	mkdir -p -m 0775 "$LOG_PATH"
+	prepare_env
+
+	if [ ! -x "$BIN" ]; then
+		logger -t mmdvm "$APP: binary $BIN missing or not executable"
+		return 1
+	fi
 
 	if [ ! -f "$CONF" ]; then
 		logger -t mmdvm "$APP: config $CONF missing, refusing to start"
@@ -28,6 +38,18 @@ start_service() {
 	procd_set_param stdout 1
 	procd_set_param stderr 1
 	procd_close_instance
+}
+
+service_triggers() {
+	# LuCI / uci 改了 /etc/config/mmdvm（含 Enable 开关、呼号）后自动重启
+	procd_add_reload_trigger "mmdvm"
+}
+
+reload_service() {
+	# uci 里已关闭时不要借 reload 触发器把进程拉起来
+	[ "$(uci -q get mmdvm.NXDN.Enable)" = "0" ] && return 0
+	stop
+	start
 }
 
 stop_service() {

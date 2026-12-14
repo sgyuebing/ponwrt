@@ -8,7 +8,7 @@ include $(TOPDIR)/rules.mk
 PKG_NAME:=nxdn-clients
 PKG_REV:=0c163b3
 PKG_VERSION:=1.3.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.bz2
 PKG_SOURCE_URL:=https://github.com/lazywalker/NXDNClients.git
@@ -48,22 +48,45 @@ define Package/${PKG_NAME}/install
 	$(INSTALL_DIR) $(1)/usr/sbin
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/NXDNGateway/NXDNGateway $(1)/usr/sbin/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/NXDNParrot/NXDNParrot $(1)/usr/sbin/
-	$(CP) -a files/* $(1)/
+
+	$(INSTALL_DIR) $(1)/etc/init.d
+	$(INSTALL_BIN) ./files/etc/init.d/nxdngateway $(1)/etc/init.d/
+	$(INSTALL_BIN) ./files/etc/init.d/nxdnparrot $(1)/etc/init.d/
+
+	$(INSTALL_DIR) $(1)/etc/uci-defaults
+	$(INSTALL_BIN) ./files/etc/uci-defaults/99_nxdngateway-init $(1)/etc/uci-defaults/
+
+	$(INSTALL_DIR) $(1)/usr/sbin
+	$(INSTALL_BIN) ./files/usr/sbin/NXDNHostsUpdate.sh $(1)/usr/sbin/
+
+	$(INSTALL_DIR) $(1)/etc
+	$(INSTALL_CONF) ./files/etc/NXDNGateway.ini $(1)/etc/
+
+	$(INSTALL_DIR) $(1)/etc/mmdvm
+	$(CP) -r ./files/etc/mmdvm/. $(1)/etc/mmdvm/
+	$(FIND) $(1)/etc/mmdvm -type d -exec chmod 0755 {} +
+	$(FIND) $(1)/etc/mmdvm -type f -exec chmod 0644 {} +
+
+	# 兜底：源码树来路（Windows / zip）会丢可执行位，这里强制修正
+	chmod 0755 $(1)/etc/init.d/nxdngateway $(1)/etc/init.d/nxdnparrot \
+		$(1)/etc/uci-defaults/99_nxdngateway-init $(1)/usr/sbin/NXDNHostsUpdate.sh
 endef
 
 define Package/${PKG_NAME}/conffiles
 /etc/NXDNGateway.ini
 endef
 
-# define Package/${PKG_NAME}/postinst
-# #!/bin/sh
-# [ ! -f /etc/config/mmdvm ] && touch /etc/config/mmdvm
-# [ -z `uci -q get mmdvm.NXDN.Enable` ] && {
-# 	uci set mmdvm.NXDN=mmdvmhost
-# 	uci set mmdvm.NXDN.Enable=0
-# 	uci commit mmdvm
-# }
-# exit 0
-# endef
+define Package/${PKG_NAME}/postinst
+#!/bin/sh
+[ -n "$${IPKG_INSTROOT}" ] && exit 0
+chmod 0755 /etc/init.d/nxdngateway /etc/init.d/nxdnparrot 2>/dev/null
+if [ "$$(uci -q get mmdvm.NXDN.Enable)" = "1" ]; then
+	/etc/init.d/nxdnparrot enable 2>/dev/null
+	/etc/init.d/nxdngateway enable 2>/dev/null
+	/etc/init.d/nxdnparrot restart >/dev/null 2>&1
+	/etc/init.d/nxdngateway restart >/dev/null 2>&1
+fi
+exit 0
+endef
 
 $(eval $(call BuildPackage,${PKG_NAME}))

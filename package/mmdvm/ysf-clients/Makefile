@@ -7,7 +7,7 @@ include $(TOPDIR)/rules.mk
 PKG_NAME:=ysf-clients
 PKG_REV:=4eadb0a
 PKG_VERSION:=1.2.0
-PKG_RELEASE:=4
+PKG_RELEASE:=6
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.bz2
 PKG_SOURCE_URL:=https://github.com/g4klx/YSFClients.git
@@ -26,10 +26,11 @@ define Package/${PKG_NAME}
 	TITLE:=MMDVM YSFClients
 	URL:=$(PKG_SOURCE_URL)
 	DEPENDS:=+libpthread +libstdcpp
+	USERID:=mmdvm:mmdvm
 endef
 
 define Package/${PKG_NAME}/description
-System Fusion network servers, including gateway and parrot.
+System Fusion network servers, including gateway, parrot and reflector.
 endef
 
 TARGET_CFLAGS += -std=c++0x -DOPENWRT=1
@@ -41,35 +42,65 @@ MAKE_FLAGS +=\
         CFLAGS="$(TARGET_CFLAGS) $(TARGET_CPPFLAGS)" \
         LDFLAGS="$(TARGET_LDFLAGS)" \
 
+# YSFReflector/Log.cpp 上游用 gmtime，日志文件名会按 UTC 切日期（东八区 00:00-08:00 错到前一天）
+define Build/Prepare
+	$(call Build/Prepare/Default)
+	$(SED) 's/::gmtime(/::localtime(/g' $(PKG_BUILD_DIR)/YSFReflector/Log.cpp
+endef
+
 define Package/${PKG_NAME}/install
 	$(INSTALL_DIR) $(1)/usr/sbin
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/YSFGateway/YSFGateway $(1)/usr/sbin/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/YSFParrot/YSFParrot $(1)/usr/sbin/
-	$(CP) -a files/* $(1)/
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/YSFReflector/YSFReflector $(1)/usr/sbin/
+
 	$(INSTALL_DIR) $(1)/etc/init.d
-	# 强制补齐权限
-	[ -d $(1)/etc/init.d ] && find $(1)/etc/init.d -type f -exec chmod 755 {} \;
-	[ -d $(1)/etc/uci-defaults ] && find $(1)/etc/uci-defaults -type f -exec chmod 755 {} \;
+	$(INSTALL_BIN) ./files/etc/init.d/ysfgateway ./files/etc/init.d/ysfparrot ./files/etc/init.d/ysfreflector $(1)/etc/init.d/
+
+	$(INSTALL_DIR) $(1)/etc/uci-defaults
+	$(INSTALL_BIN) ./files/etc/uci-defaults/99_ysfgateway-init ./files/etc/uci-defaults/99_ysfreflector-init $(1)/etc/uci-defaults/
+
+	$(INSTALL_DIR) $(1)/etc
+	$(INSTALL_CONF) ./files/etc/YSFGateway.ini ./files/etc/YSFReflector.ini $(1)/etc/
+
+	$(INSTALL_DIR) $(1)/usr/sbin
+	$(INSTALL_BIN) ./files/usr/sbin/FCSRoomsUpdate.sh ./files/usr/sbin/YSFHostsUpdate.sh $(1)/usr/sbin/
+
+	$(INSTALL_DIR) $(1)/etc/mmdvm
+	$(CP) -r ./files/etc/mmdvm/. $(1)/etc/mmdvm/
+	$(FIND) $(1)/etc/mmdvm -type d -exec chmod 0755 {} +
+	$(FIND) $(1)/etc/mmdvm -type f -exec chmod 0644 {} +
+
+	# 兜底：源码树来路（Windows / zip）会丢可执行位
+	chmod 0755 $(1)/etc/init.d/ysfgateway $(1)/etc/init.d/ysfparrot $(1)/etc/init.d/ysfreflector
+	chmod 0755 $(1)/etc/uci-defaults/99_ysfgateway-init $(1)/etc/uci-defaults/99_ysfreflector-init
+	chmod 0755 $(1)/usr/sbin/FCSRoomsUpdate.sh $(1)/usr/sbin/YSFHostsUpdate.sh
 endef
 
 define Package/${PKG_NAME}/conffiles
 /etc/YSFGateway.ini
+/etc/YSFReflector.ini
 endef
 
-# ========== 修复 apk 下 postinst 换行丢失问题，每一行单独，不要用反折行 ==========
+# ========== apk 下 postinst 每一行单独写，不要用反折行 ==========
 define Package/${PKG_NAME}/postinst
 #!/bin/sh
-for s in ysfgateway ysfparrot; do
+[ -n "$${IPKG_INSTROOT}" ] && exit 0
+for s in ysfgateway ysfparrot ysfreflector; do
 	if [ -x "/etc/init.d/$$s" ]; then
+		chmod 0755 "/etc/init.d/$$s"
 		/etc/init.d/$$s enable
 	fi
 done
+if [ "$$(uci -q get mmdvm.YSFReflector.Enable)" = "1" ]; then
+	[ -x /etc/init.d/ysfreflector ] && /etc/init.d/ysfreflector restart >/dev/null 2>&1
+fi
 exit 0
 endef
 
 define Package/${PKG_NAME}/prerm
 #!/bin/sh
-for s in ysfgateway ysfparrot; do
+for s in ysfgateway ysfparrot ysfreflector; do
 	if [ -x "/etc/init.d/$$s" ]; then
 		/etc/init.d/$$s stop
 		/etc/init.d/$$s disable

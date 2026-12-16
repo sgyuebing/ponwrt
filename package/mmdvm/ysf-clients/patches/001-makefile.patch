@@ -1,9 +1,8 @@
 diff --git a/Makefile b/Makefile
-index dd401bd..7e4a810 100644
+index dd401bd..8f2c1aa 100644
 --- a/Makefile
 +++ b/Makefile
-@@ -1,4 +1,4 @@
+@@ -1,2 +1,2 @@
 -SUBDIRS = YSFGateway YSFParrot YSFReflector
-+SUBDIRS = YSFGateway YSFParrot
++SUBDIRS = YSFGateway YSFParrot YSFReflector   # OpenWrt 25.12: 保留 Reflector
  CLEANDIRS = $(SUBDIRS:%=clean-%)
- INSTALLDIRS = $(SUBDIRS:%=install-%)

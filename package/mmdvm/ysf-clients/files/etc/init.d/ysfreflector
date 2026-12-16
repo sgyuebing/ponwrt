@@ -1,0 +1,54 @@
+#!/bin/sh /etc/rc.common
+# YSFReflector service for OpenWrt 25.12
+# 必须把 ini 路径作为 argv[1] 传给程序，否则 main() 用默认的 /etc/YSFReflector.ini
+# 找不到文件会直接退出，procd 就会无限重启。
+
+START=96
+STOP=05
+APP=YSFReflector
+CONF=/etc/YSFReflector.ini
+USE_PROCD=1
+LOG_PATH=/var/log/mmdvm
+EXTRA_COMMANDS="status"
+EXTRA_HELP="	status	Display status of ${APP}"
+
+start_service() {
+	mkdir -p $LOG_PATH
+	chmod 0775 $LOG_PATH
+
+	[ -x /usr/sbin/$APP ] || { logger -s -t mmdvm "/usr/sbin/$APP missing or not executable"; return 1; }
+	[ -f $CONF ] || { logger -s -t mmdvm "$CONF not found, $APP not started"; return 1; }
+
+	logger -s -t mmdvm "Starting $APP with $CONF"
+	procd_open_instance
+	procd_set_param command /usr/sbin/$APP $CONF
+	procd_set_param respawn 3600 5 5
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_set_param file $CONF
+	procd_close_instance
+}
+
+service_triggers() {
+	procd_add_reload_trigger "mmdvm"
+}
+
+stop_service() {
+	logger -s -t mmdvm "Stopping $APP"
+}
+
+reload_service() {
+	# uci 里已关闭时不要借 reload 触发器把进程拉起来
+	[ "$(uci -q get mmdvm.YSFReflector.Enable)" = "0" ] && return 0
+	stop
+	start
+}
+
+status() {
+	pid=$(pidof $APP)
+	if [ -n "$pid" ]; then
+		echo "$APP:	[Started - PID $pid]"
+	else
+		echo "$APP:	[Stopped]"
+	fi
+}

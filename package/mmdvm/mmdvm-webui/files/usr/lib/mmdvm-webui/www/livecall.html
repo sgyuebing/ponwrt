@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+	<title>MMDVM 大屏</title>
+	<link rel="shortcut icon" href="favicon.png">
+	<style type="text/css">
+		html, body {
+			margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+			background: #d38032; touch-action: manipulation;
+			font-family: Arial, "Microsoft YaHei", "Helvetica Neue", sans-serif;
+			-webkit-text-size-adjust: 100%;
+		}
+		#lc {
+			position: fixed; left: 0; top: 0; box-sizing: border-box;
+			width: 100vw; height: 100vh;
+			display: flex; flex-direction: column;
+			color: #202020;
+		}
+
+		/* 主区：左呼号 + 右姓名/国家 */
+		.main {
+			flex: 1 1 auto; min-height: 0;
+			display: flex; align-items: center;
+			padding: 0 3vw; gap: 3vw;
+		}
+		.left { flex: 1 1 64%; min-width: 0; }
+		.right {
+			flex: 0 0 33%; min-width: 0; text-align: left;
+			border-left: 3px solid rgba(32,32,32,.22);
+			padding-left: 2.6vw;
+		}
+
+		.callsign {
+			font-size: min(21vh, 15vw);
+			line-height: 1.05; font-weight: 700;
+			letter-spacing: 0.03em;
+			white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+		}
+		.name { font-size: min(8vh, 3.6vw); font-weight: 600; line-height: 1.25; word-break: break-word; }
+		.country { font-size: min(5.2vh, 2.4vw); line-height: 1.3; opacity: .85; margin-top: .6vh; word-break: break-word; }
+
+		.srcline {
+			margin-top: 2.2vh;
+			font-size: min(4.2vh, 2vw);
+			letter-spacing: .02em;
+		}
+		.srcline b { font-weight: 700; }
+		.srcline span.sep { opacity: .45; margin: 0 .8vw; }
+
+		/* 底部信息栏 */
+		.bar {
+			flex: 0 0 auto;
+			background: #202020; color: #f2f2f2;
+			display: flex; align-items: center; justify-content: space-between;
+			gap: 1.6vw; padding: 2.2vh 2.6vw;
+			min-height: 17vh;
+		}
+		.bar .mid { font-size: min(3.6vh, 1.7vw); white-space: nowrap; opacity: .92; }
+		.bar .mid b { font-weight: 700; color: #fff; }
+		.chips { display: flex; flex-wrap: nowrap; gap: .7vw; align-items: center; overflow: hidden; }
+		.chips label {
+			font-size: min(2.9vh, 1.35vw);
+			line-height: 1; padding: .85vh .95vw; border-radius: .6vh;
+			background: #4a4a4a; color: #d8d8d8; font-weight: 700; white-space: nowrap;
+		}
+		.chips label.ON { background: #2fa94b; color: #fff; }
+		.stats {
+			display: flex; align-items: center; gap: 1.6vw;
+			font-size: min(3.6vh, 1.7vw); white-space: nowrap;
+		}
+		.stats .k { opacity: .6; margin-right: .5vw; }
+		.stats .v { font-weight: 700; }
+		.stats .tx { color: #4cd964; font-weight: 700; }
+
+		/* 返回 */
+		.back {
+			position: absolute; left: 0; top: 0; z-index: 5;
+			padding: 1.4vh 1.4vw; font-size: 2.4vh; line-height: 1;
+			color: #202020; text-decoration: none; opacity: .35;
+		}
+		.back:hover { opacity: .9; }
+
+		/* DMR 双时隙 */
+		.dual { flex: 1 1 auto; min-height: 0; display: flex; }
+		.pane {
+			flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center;
+			padding: 2.5vh 2.6vw; gap: .8vh;
+		}
+		.pane + .pane { border-left: 3px solid rgba(32,32,32,.25); }
+		.ptag {
+			align-self: flex-start;
+			background: #202020; color: #ffcc00; font-weight: 700;
+			font-size: min(3vh, 1.4vw); letter-spacing: .08em;
+			padding: .8vh 1.1vw; border-radius: .5vh;
+		}
+		.ptag span { color: #d8d8d8; font-weight: 400; margin-left: .8vw; letter-spacing: 0; }
+		.pcall {
+			font-size: min(14vh, 8.4vw); font-weight: 700; line-height: 1.08;
+			letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+		}
+		.pcall.dim { opacity: .3; }
+		.pname { font-size: min(4.4vh, 2.1vw); line-height: 1.25; word-break: break-word; }
+		.pname span { opacity: .72; }
+		.pinfo { font-size: min(3.4vh, 1.6vw); }
+		.pstat { font-size: min(3.4vh, 1.6vw); opacity: .82; }
+		.pstat.live { opacity: 1; }
+		.txbadge {
+			display: inline-block; margin-left: .8vw;
+			background: #2fa94b; color: #fff; font-weight: 700;
+			padding: .5vh .9vw; border-radius: .5vh; letter-spacing: .04em;
+		}
+		.pane.is-empty .pcall { color: rgba(32,32,32,.35); }
+
+		/* 发射中：底色黄→绿 */
+		#lc.txbody { background: #12a150; color: #fff; }
+		#lc.txbody .right { border-left-color: rgba(255,255,255,.35); }
+		.pane.is-tx { background: #12a150; color: #fff; }
+		.pane.is-tx .ptag { background: #fff; color: #0a7a3a; }
+		.pane.is-tx .ptag span { color: rgba(0,0,0,.5); }
+		.pane.is-tx + .pane { border-left-color: rgba(255,255,255,.3); }
+		.pane.is-tx .pname span { opacity: .85; }
+		.pane.is-tx .txbadge { background: #fff; color: #0a7a3a; }
+
+		.waiting {
+			flex: 1 1 auto; display: flex; align-items: center; justify-content: center;
+			font-size: min(7vh, 4vw); color: #202020; opacity: .8;
+		}
+
+		@media (orientation: portrait) {
+			.main { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2vh; }
+			.left, .right { flex: 0 0 auto; width: 100%; }
+			.callsign { font-size: min(11vh, 17vw); }
+			.right { border-left: 0; padding-left: 0; border-top: 3px solid rgba(32,32,32,.22); padding-top: 1.6vh; }
+			.bar { flex-direction: column; align-items: flex-start; gap: 1.4vh; }
+		}
+	</style>
+</head>
+<body>
+	<div id="lc"></div>
+
+	<script>
+	(function () {
+		var API = "cgi-bin/api";
+		var lc = document.getElementById("lc");
+
+		function esc(s) {
+			return String(s == null ? "" : s)
+				.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+		}
+
+		function render(d) {
+			lc.className = "";
+			if (!d || !d.latest) {
+				lc.innerHTML = '<div class="waiting">等待通联…</div>';
+				return;
+			}
+			var lh = d.latest;
+			var modes = (d.status && d.status.modes) || [];
+
+			var chips = "";
+			modes.forEach(function (m) {
+				chips += '<label class="' + (m.on ? "ON" : "OFF") + '">' + esc(m.name) + '</label>';
+			});
+
+			var stats;
+			if (lh.tx) {
+				stats = '<div><span class="k">时长</span><span class="v">'
+					+ esc(lh.elapsed == null ? "?" : lh.elapsed) + 's</span></div>'
+					+ '<div class="tx">发射中</div>';
+			} else {
+				var dstr = (lh.dur === "-1" || !lh.dur) ? "-" : (lh.dur + "s");
+				stats = '<div><span class="k">时长</span><span class="v">' + esc(dstr) + '</span></div>'
+					+ '<div><span class="k">丢包</span><span class="v">' + Number(lh.loss).toFixed(1) + '%</span></div>'
+					+ '<div><span class="k">BER</span><span class="v">' + Number(lh.ber).toFixed(1) + '%</span></div>';
+			}
+
+			/* DMR 双时隙：左右两个时隙同时显示 */
+			if (d.slot1 || d.slot2) {
+				function pane(lh, tag) {
+					if (!lh) {
+						return '<div class="pane is-empty">'
+							+ '<div class="ptag">' + tag + '</div>'
+							+ '<div class="pcall dim">—</div>'
+							+ '<div class="pstat">空闲</div>'
+							+ '</div>';
+					}
+					var st = lh.tx
+						? '时长 ' + esc(lh.elapsed == null ? "?" : lh.elapsed) + 's <span class="txbadge">发射中</span>'
+						: '时长 ' + esc((lh.dur === "-1" || !lh.dur) ? "-" : lh.dur + "s")
+							+ ' · 丢包 ' + Number(lh.loss).toFixed(1) + '%'
+							+ ' · BER ' + Number(lh.ber).toFixed(1) + '%';
+					return '<div class="pane' + (lh.tx ? ' is-tx' : '') + '">'
+						+ '<div class="ptag">' + tag + '<span>' + esc(lh.mode) + '</span></div>'
+						+ '<div class="pcall">' + esc(lh.call) + '</div>'
+						+ '<div class="pname">' + esc(lh.name || "_")
+						+ (lh.country ? ' <span>' + esc(lh.country) + '</span>' : '') + '</div>'
+						+ '<div class="pinfo">来源 <b>' + esc(String(lh.src).toUpperCase())
+						+ '</b> · 目标 <b>' + esc(lh.target) + '</b></div>'
+						+ '<div class="pstat' + (lh.tx ? ' live' : '') + '">' + st + '</div>'
+						+ '</div>';
+				}
+
+				lc.innerHTML =
+					'<a class="back" href="index.html">&lsaquo;</a>'
+					+ '<div class="dual">' + pane(d.slot1, "时隙 1") + pane(d.slot2, "时隙 2") + '</div>'
+					+ '<div class="bar">'
+					+   '<div class="chips">' + chips + '</div>'
+					+   '<div class="mid">DMR 双时隙</div>'
+					+   '<div class="stats"></div>'
+					+ '</div>';
+				return;
+			}
+
+			lc.className = lh.tx ? "txbody" : "";
+			lc.innerHTML =
+				'<a class="back" href="index.html">&lsaquo;</a>'
+				+ '<div class="main">'				+   '<div class="left">'
+				+     '<div class="callsign">' + esc(lh.call) + '</div>'
+				+   '</div>'
+				+   '<div class="right">'
+				+     '<div class="name">' + esc(lh.name || "_") + '</div>'
+				+     '<div class="country">' + esc(lh.country || "_") + '</div>'
+				+   '</div>'
+				+ '</div>'
+				+ '<div class="bar">'
+				+   '<div class="chips">' + chips + '</div>'
+				+   '<div class="mid">'
+				+     '来源 <b>' + esc(String(lh.src).toUpperCase()) + '</b>'
+				+     ' &nbsp;|&nbsp; <b>' + esc(lh.mode) + '</b>'
+				+     ' &nbsp;|&nbsp; 目标 <b>' + esc(lh.target) + '</b>'
+				+   '</div>'
+				+   '<div class="stats">' + stats + '</div>'
+				+ '</div>';
+		}
+
+		function poll() {
+			var xhr = new XMLHttpRequest();
+			xhr.open("GET", API + "?action=dashboard&_=" + Date.now(), true);
+			xhr.onreadystatechange = function () {
+				if (xhr.readyState !== 4) return;
+				if (xhr.status !== 200) return;
+				var d = null;
+				try { d = JSON.parse(xhr.responseText); } catch (e) { return; }
+				render(d);
+			};
+			xhr.send(null);
+		}
+
+		// 禁用移动端手势缩放
+		document.addEventListener("touchstart", function (e) {
+			if (e.touches.length > 1) e.preventDefault();
+		}, { passive: false });
+
+		var lastTouchEnd = 0;
+		document.addEventListener("touchend", function () {
+			var now = new Date().getTime();
+			if (now - lastTouchEnd <= 300) e.preventDefault();
+			lastTouchEnd = now;
+		}, false);
+
+		poll();
+		setInterval(poll, 1500);
+	})();
+	</script>
+</body>
+</html>

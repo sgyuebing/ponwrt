@@ -1,0 +1,60 @@
+#!/bin/sh /etc/rc.common
+# mmdvm-webui :: 独立的 MMDVM 面板（不经过 LuCI，自带 uhttpd 实例）
+# Licensed under GPL-2.0
+
+START=96
+STOP=10
+USE_PROCD=1
+
+PROG=/usr/sbin/uhttpd
+WEBROOT=/usr/lib/mmdvm-webui/www
+
+port_in_use() {
+	[ -n "$1" ] || return 1
+	netstat -ltn 2>/dev/null | grep -q ":$1 " && return 0
+	return 1
+}
+
+start_service() {
+	local enabled port listen
+	config_load mmdvm-webui
+	config_get_bool enabled main enabled 1
+	[ "$enabled" = "1" ] || {
+		logger -t mmdvm-webui "disabled in /etc/config/mmdvm-webui"
+		return 0
+	}
+	config_get port main port 8888
+	config_get listen main listen '0.0.0.0'
+
+	[ -x "$PROG" ] || {
+		logger -t mmdvm-webui "uhttpd not found, please install uhttpd"
+		return 1
+	}
+
+	if port_in_use "$port"; then
+		logger -t mmdvm-webui "port $port already in use, skip starting (change option port)"
+		return 1
+	fi
+
+	logger -t mmdvm-webui "starting standalone dashboard on ${listen}:${port}"
+
+	procd_open_instance main
+	procd_set_param command "$PROG" -f \
+		-p "${listen}:${port}" \
+		-h "$WEBROOT" \
+		-x /cgi-bin \
+		-I "index.html" \
+		-t 60 -T 60 -k 20 -A 1 -n 3 -N 100 -R
+	procd_set_param respawn 3600 5 5
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+}
+
+stop_service() {
+	logger -t mmdvm-webui "stopping standalone dashboard"
+}
+
+service_triggers() {
+	procd_add_reload_trigger mmdvm-webui
+}

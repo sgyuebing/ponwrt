@@ -1,0 +1,6 @@
+config mmdvm-webui 'main'
+	option enabled '1'
+	# 面板监听端口（与 LuCI 的 80 端口互不影响）
+	option port '8888'
+	# 监听地址：0.0.0.0 表示所有网卡；只允许内网可改成 lan 的 IP
+	option listen '0.0.0.0'

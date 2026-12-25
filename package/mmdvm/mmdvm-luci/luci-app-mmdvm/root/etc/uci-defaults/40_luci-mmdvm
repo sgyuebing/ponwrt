@@ -1,0 +1,15 @@
+#!/bin/sh
+# 25.12 fix: 原脚本把 /www/index.html 里的 cgi-bin/luci 改成 cgi-bin/luci/mmdvm/，
+# 这会让 LuCI 的登录/首页全部 404，属于典型的"装完以后网页打不开"。
+# 这里只清 LuCI 缓存并清理旧的自定义主题注册，不动任何入口。
+
+uci -q delete luci.themes.Bootstrap_MMDVM
+
+# 老设备可能仍指向已移除的 bootstrap-mmdvm 样式目录，回退到 25.12 自带主题
+[ "$(uci -q get luci.main.mediaurlbase)" = "/luci-static/bootstrap-mmdvm" ] && \
+	uci -q set luci.main.mediaurlbase='/luci-static/bootstrap'
+
+uci -q commit luci
+
+[ -d /tmp ] && rm -rf /tmp/luci-* 2>/dev/null
+exit 0

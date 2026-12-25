@@ -1,0 +1,12 @@
+#!/bin/sh
+# mmdvm-webui :: CGI 入口（只找 lua 解释器，不依赖 LuCI）
+# 真正的实现在 /usr/lib/mmdvm-webui/lib/api.lua
+
+for L in lua lua5.1 lua5.3 lua5.4 luajit; do
+	if command -v "$L" >/dev/null 2>&1; then
+		exec "$L" /usr/lib/mmdvm-webui/lib/api.lua
+	fi
+done
+
+printf 'Content-Type: text/plain; charset=utf-8\r\n\r\n'
+printf 'lua interpreter not found. Please run: opkg update && opkg install lua5.1\n'

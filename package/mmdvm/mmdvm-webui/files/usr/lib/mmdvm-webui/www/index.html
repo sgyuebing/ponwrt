@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+	<meta charset="utf-8">
+	<title>MMDVM 面板</title>
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<link rel="stylesheet" href="css/cascade.css">
+	<link rel="stylesheet" href="css/mobile.css" media="only screen and (max-device-width: 854px)">
+	<link rel="stylesheet" href="css/mmdvm.css">
+	<link rel="stylesheet" href="css/portal.css">
+	<link rel="shortcut icon" href="favicon.png">
+</head>
+<body>
+	<header>
+		<div class="fill">
+			<div class="container">
+				<a class="brand" href="./index.html" id="brand">MMDVM</a>
+				<ul class="nav" id="topmenu">
+					<li data-tab="dashboard" class="active"><a href="#dashboard">仪表盘</a></li>
+					<li data-tab="lastheard"><a href="#lastheard">通联记录</a></li>
+					<li data-tab="log"><a href="#log">实时日志</a></li>
+					<li><a href="livecall.html" target="_blank">大屏显示</a></li>
+				</ul>
+				<div id="indicators" class="pull-right"></div>
+			</div>
+		</div>
+	</header>
+
+	<div id="maincontent" class="container">
+
+		<!-- ================= 仪表盘 ================= -->
+		<section id="page-dashboard">
+			<div id="statusbar">
+				<span class="stat" id="stat-host">—</span>
+				<span class="stat" id="stat-uptime"></span>
+				<span class="stat" id="stat-version"></span>
+				<span class="spacer"></span>
+				<span id="chips"></span>
+			</div>
+
+			<div id="latest"></div>
+
+			<h2>网关活动 <small id="lh-updated"></small></h2>
+			<div id="lh"></div>
+
+			<h2>本机射频</h2>
+			<div id="rf"></div>
+
+			<div id="pocsag-wrap" style="display:none">
+				<h2>DAPNET 寻呼</h2>
+				<div id="lp"></div>
+			</div>
+
+			<div id="svc-wrap" style="display:none">
+				<h2>进程状态</h2>
+				<div id="svc"></div>
+			</div>
+		</section>
+
+		<!-- ================= 通联记录 ================= -->
+		<section id="page-lastheard" style="display:none">
+			<h2>通联记录 <small>同一呼号+模式只保留最近一条</small></h2>
+			<div id="lh-full"></div>
+		</section>
+
+		<!-- ================= 实时日志 ================= -->
+		<section id="page-log" style="display:none">
+			<h2>实时日志</h2>
+			<div class="logbar">
+				<select id="log-type">
+					<option value="host">MMDVMHost</option>
+					<option value="ysf">YSFGateway</option>
+					<option value="p25">P25Gateway</option>
+					<option value="nxdn">NXDNGateway</option>
+					<option value="dapnet">DAPNETGateway</option>
+					<option value="ircddb">ircDDBGateway</option>
+				</select>
+				<label><input type="checkbox" id="log-scroll" checked> 自动滚动</label>
+				<label><input type="checkbox" id="log-pause"> 暂停</label>
+				<button type="button" id="log-clear">清屏</button>
+				<span id="log-info"></span>
+			</div>
+			<textarea id="livelog" readonly wrap="off">加载中...</textarea>
+		</section>
+
+		<footer>
+			<p><a href="https://hose.brandmeister.network" target="_blank">Powered by MMDVM</a> · 独立端口面板</p>
+		</footer>
+	</div>
+
+	<script src="app.js"></script>
+</body>
+</html>

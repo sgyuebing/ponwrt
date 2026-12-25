@@ -1,0 +1,61 @@
+#!/bin/sh /etc/rc.common
+#
+# Copyright 2019-2020 Michael BD7MQB <bd7mqb@qq.com>
+# This is free software, licensed under the GNU GENERAL PUBLIC LICENSE, Version 2.0
+#
+# YSFGateway init script for OpenWrt 25.12 (procd + apk)
+# 关键点：YSFGateway 的 main() 从 argv[1] 取配置路径，必须显式传 ini；
+#         不传就是空路径直接退出，表现为 procd 反复重启、日志刷屏。
+
+START=91
+STOP=09
+APP=YSFGateway
+PROG=/usr/sbin/$APP
+CONF=/etc/YSFGateway.ini
+USE_PROCD=1
+LOG_PATH=/var/log/mmdvm
+EXTRA_COMMANDS="status"
+EXTRA_HELP="	status	Display status of ${APP}"
+
+start_service() {
+	mkdir -p $LOG_PATH
+	chmod 0775 $LOG_PATH
+
+	[ -x $PROG ] || { logger -s -t mmdvm "$PROG missing or not executable"; return 1; }
+	[ -f $CONF ] || { logger -s -t mmdvm "$CONF not found, $APP not started"; return 1; }
+
+	# 不在启动阶段阻塞等待 network.wireless：
+	# 纯有线设备（AN7583/PON 等）没有无线，该 ubus object 永远不出现，
+	# 原版用 ubus 等到 object 出现，超时设的是 86400 秒，等于把开机卡死最长 24 小时。
+	# 网关自身带重连逻辑，网络晚到也能自行接上。
+
+	logger -s -t mmdvm "Starting $APP with $CONF"
+	procd_open_instance
+	procd_set_param command $PROG $CONF
+	procd_set_param respawn 3600 5 5
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_set_param file $CONF
+	procd_close_instance
+}
+
+stop_service() {
+	logger -s -t mmdvm "Stopping $APP"
+}
+
+reload_service() {
+	# uci 里关掉时，不要因为 reload 又把进程拉起来
+	[ "$(uci -q get mmdvm.System_Fusion.Enable)" = "0" ] && return 0
+	stop
+	start
+}
+
+status() {
+	local pid
+	pid=$(pidof $APP)
+	if [ -n "$pid" ]; then
+		echo "$APP:	[Started - PID $pid]"
+	else
+		echo "$APP:	[Stopped]"
+	fi
+}

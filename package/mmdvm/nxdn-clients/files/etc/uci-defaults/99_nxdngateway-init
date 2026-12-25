@@ -1,0 +1,27 @@
+#!/bin/sh
+# 首次启动：初始化 uci 默认值，并按 Enable 决定是否 enable/start。
+# 同时修正升级后可能丢失的可执行位（Windows/zip 来源的源码树会丢）。
+
+[ -f /etc/config/mmdvm ] || touch /etc/config/mmdvm
+
+[ -z "$(uci -q get mmdvm.NXDN.Enable)" ] && {
+	uci set mmdvm.NXDN=mmdvmhost
+	uci set mmdvm.NXDN.Enable=0
+	uci commit mmdvm
+}
+
+chmod 0755 /etc/init.d/nxdngateway /etc/init.d/nxdnparrot 2>/dev/null
+
+if [ "$(uci -q get mmdvm.NXDN.Enable)" = "1" ]; then
+	/etc/init.d/nxdnparrot enable
+	/etc/init.d/nxdngateway enable
+	/etc/init.d/nxdnparrot restart
+	/etc/init.d/nxdngateway restart
+else
+	/etc/init.d/nxdnparrot stop
+	/etc/init.d/nxdnparrot disable
+	/etc/init.d/nxdngateway stop
+	/etc/init.d/nxdngateway disable
+fi
+
+exit 0

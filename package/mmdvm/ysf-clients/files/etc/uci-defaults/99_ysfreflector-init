@@ -1,0 +1,27 @@
+#!/bin/sh
+# 首次装机初始化：准备 uci 默认值 + 修执行位 + 建立 rc.d 链接。
+# mmdvm.YSFReflector.Enable 默认 1，开机跟随系统自启；不需要反射器时
+#   uci set mmdvm.YSFReflector.Enable=0; uci commit mmdvm
+#   /etc/init.d/ysfreflector disable
+
+[ -f /etc/config/mmdvm ] || touch /etc/config/mmdvm
+if [ -z "$(uci -q get mmdvm.YSFReflector.Enable)" ]; then
+	uci set mmdvm.YSFReflector=reflector
+	uci set mmdvm.YSFReflector.Enable=1
+	uci commit mmdvm
+fi
+
+for f in /etc/init.d/ysfreflector; do
+	[ -f "$f" ] && chmod 755 "$f"
+done
+[ -f /etc/YSFReflector.ini ] && chmod 644 /etc/YSFReflector.ini
+
+if [ "$(uci -q get mmdvm.YSFReflector.Enable)" = "1" ]; then
+	[ -x /etc/init.d/ysfreflector ] && /etc/init.d/ysfreflector enable >/dev/null 2>&1
+	[ -x /etc/init.d/ysfreflector ] && /etc/init.d/ysfreflector restart >/dev/null 2>&1
+else
+	[ -x /etc/init.d/ysfreflector ] && /etc/init.d/ysfreflector stop >/dev/null 2>&1
+	[ -x /etc/init.d/ysfreflector ] && /etc/init.d/ysfreflector disable >/dev/null 2>&1
+fi
+
+exit 0

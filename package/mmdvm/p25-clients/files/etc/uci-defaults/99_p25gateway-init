@@ -1,0 +1,27 @@
+#!/bin/sh
+# 首次启动：初始化 uci 默认值，并按 Enable 决定是否 enable/start。
+# 同时修正升级后可能丢失的可执行位（Windows/zip 来源的源码树会丢）。
+
+[ -f /etc/config/mmdvm ] || touch /etc/config/mmdvm
+
+[ -z "$(uci -q get mmdvm.P25.Enable)" ] && {
+	uci set mmdvm.P25=mmdvmhost
+	uci set mmdvm.P25.Enable=0
+	uci commit mmdvm
+}
+
+chmod 0755 /etc/init.d/p25gateway /etc/init.d/p25parrot 2>/dev/null
+
+if [ "$(uci -q get mmdvm.P25.Enable)" = "1" ]; then
+	/etc/init.d/p25parrot enable
+	/etc/init.d/p25gateway enable
+	/etc/init.d/p25parrot restart
+	/etc/init.d/p25gateway restart
+else
+	/etc/init.d/p25parrot stop
+	/etc/init.d/p25parrot disable
+	/etc/init.d/p25gateway stop
+	/etc/init.d/p25gateway disable
+fi
+
+exit 0

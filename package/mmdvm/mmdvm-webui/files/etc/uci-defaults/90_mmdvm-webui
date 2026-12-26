@@ -1,7 +1,24 @@
 #!/bin/sh
-# mmdvm-webui 首次安装后自动启用并启动
-[ -x /etc/init.d/mmdvm-webui ] && {
-	/etc/init.d/mmdvm-webui enable
-	/etc/init.d/mmdvm-webui restart >/dev/null 2>&1
-}
+# mmdvm-webui 首次安装 / 首次开机时自动启用并启动
+# 注意：不要用 [ -x ] 判断，从 Windows 复制过来的文件常常丢失执行位
+
+[ -f /etc/init.d/mmdvm-webui ] || exit 0
+
+# 补回执行位（手动拷贝安装最常见的问题）
+chmod 0755 /etc/init.d/mmdvm-webui 2>/dev/null
+chmod 0755 /usr/lib/mmdvm-webui/www/cgi-bin/api 2>/dev/null
+chmod 0755 /etc/uci-defaults/90_mmdvm-webui 2>/dev/null
+[ -d /usr/lib/mmdvm-webui/www ] && chmod -R a+rX /usr/lib/mmdvm-webui/www 2>/dev/null
+
+# 没有配置就写一份默认配置
+[ -f /etc/config/mmdvm-webui ] || cat > /etc/config/mmdvm-webui <<'EOF'
+config mmdvm-webui 'main'
+	option enabled '1'
+	option port '8888'
+	option listen '0.0.0.0'
+EOF
+
+/etc/init.d/mmdvm-webui enable >/dev/null 2>&1
+/etc/init.d/mmdvm-webui restart >/dev/null 2>&1
+
 exit 0

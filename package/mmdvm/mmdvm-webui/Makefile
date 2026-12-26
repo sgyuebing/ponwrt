@@ -22,7 +22,7 @@ PKGARCH:=all
 define Package/mmdvm-webui
   SECTION:=net
   CATEGORY:=Network
-  SUBMENU:=MMDVM-webui
+  SUBMENU:=MMDVM
   TITLE:=MMDVM standalone dashboard on its own port (no LuCI)
   URL:=https://github.com/lazywalker/mmdvm-openwrt
   # SNAPSHOT / 25.x 树里 Lua 包名叫 lua；23.05 / 24.10 老树里叫 lua5.1，按你的树改
@@ -62,7 +62,8 @@ endef
 define Package/mmdvm-webui/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
-[ -x /etc/uci-defaults/90_mmdvm-webui ] && /etc/uci-defaults/90_mmdvm-webui || true
+chmod 0755 /etc/init.d/mmdvm-webui 2>/dev/null
+[ -f /etc/uci-defaults/90_mmdvm-webui ] && sh /etc/uci-defaults/90_mmdvm-webui
 /etc/init.d/mmdvm-webui enable
 /etc/init.d/mmdvm-webui restart >/dev/null 2>&1
 exit 0

@@ -8,6 +8,7 @@ USE_PROCD=1
 
 PROG=/usr/sbin/uhttpd
 WEBROOT=/usr/lib/mmdvm-webui/www
+SELF=/etc/init.d/mmdvm-webui
 
 port_in_use() {
 	[ -n "$1" ] || return 1
@@ -15,8 +16,21 @@ port_in_use() {
 	return 1
 }
 
+# 自愈：手抄文件（没有经过 opkg/apk 或 enable）时补上开机软链，
+# 这样只要 start 过一次，以后开机就会自动起。
+ensure_enabled() {
+	mkdir -p /etc/rc.d
+	[ -L "/etc/rc.d/S${START}mmdvm-webui" ] || \
+		ln -sf ../init.d/mmdvm-webui "/etc/rc.d/S${START}mmdvm-webui"
+	[ -L "/etc/rc.d/K${STOP}mmdvm-webui" ] || \
+		ln -sf ../init.d/mmdvm-webui "/etc/rc.d/K${STOP}mmdvm-webui"
+}
+
 start_service() {
-	local enabled port listen
+	local enabled port listen i
+
+	ensure_enabled
+
 	config_load mmdvm-webui
 	config_get_bool enabled main enabled 1
 	[ "$enabled" = "1" ] || {
@@ -30,11 +44,20 @@ start_service() {
 		logger -t mmdvm-webui "uhttpd not found, please install uhttpd"
 		return 1
 	}
-
-	if port_in_use "$port"; then
-		logger -t mmdvm-webui "port $port already in use, skip starting (change option port)"
+	[ -d "$WEBROOT" ] || {
+		logger -t mmdvm-webui "webroot $WEBROOT missing"
 		return 1
-	fi
+	}
+
+	# 开机早期端口可能还残留在 TIME_WAIT / 被旧实例占着，重试 5 次
+	for i in 1 2 3 4 5; do
+		port_in_use "$port" || break
+		[ "$i" = "5" ] && {
+			logger -t mmdvm-webui "port $port busy, give up (option port)"
+			return 1
+		}
+		sleep 1
+	done
 
 	logger -t mmdvm-webui "starting standalone dashboard on ${listen}:${port}"
 

@@ -48,6 +48,36 @@ ssh root@192.168.2.1 'opkg install /tmp/mmdvm-webui_1.0.0-2_all.ipk'
 
 装完自动 enable + 启动，访问 `http://<路由器IP>:8888/`。
 
+## 不编译，直接装（拷文件方式）
+
+```sh
+tar -xzf mmdvm-webui-openwrt-package.tar.gz -C /tmp
+cd /tmp/mmdvm-webui-openwrt-package/mmdvm-webui
+sh install.sh 8888
+```
+
+`install.sh` 会做 cp + 修正权限 + `enable` + `restart`，**enable 这一步是开机自启的关键**。
+
+## 开机自启说明（重要）
+
+OpenWrt 开机只跑 `/etc/rc.d/S??xxx` 这些软链，`/etc/init.d/xxx` 光有文件不会自启：
+
+```sh
+/etc/init.d/mmdvm-webui enable     # 生成 /etc/rc.d/S96mmdvm-webui
+ls -l /etc/rc.d/ | grep mmdvm-webui
+```
+
+从 Windows 直接拷 `files/` 到路由会丢执行位，导致脚本跑不起来；本包的
+init 脚本已内置自愈：只要 `start` 过一次，就会自动补上 `S96`/`K10` 软链，
+之后开机就会自启。诊断三连：
+
+```sh
+ls -l /etc/rc.d/ | grep mmdvm-webui     # 有没有 S96
+logread | grep mmdvm-webui              # 开机时启动成功/失败原因
+netstat -ltn | grep 8888                # 端口在不在听
+```
+
+
 ## 依赖说明
 
 | 依赖 | 说明 |
